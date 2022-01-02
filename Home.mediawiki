@@ -1,0 +1,7 @@
+== Welcome to the RedPandaOS wiki! ==
+
+This wiki is a place to write down thoughts/documentation on parts of the OS that may not be immediately obvious.
+
+* [[Symbol Lookup]]
+* [[Filesystem Creation]]
+* [[Bootloader]]
