@@ -1,0 +1,87 @@
+== Symbol Lookup ==
+Symbols are generated as part of [[Filesystem Creation]], and are stored in either a specific sector(s), or as a file in the file system (TODO).  To get symbols we need to run NASM with -g and with an elf file as an output.  We cannot run NASM with a normal binary output, as the binary output cannot store symbol information.  Once we have the elf file we need to process it to get the symbols and their offsets.  The relevant code for this is in [[Program.cs|https://github.com/giawa/RedPandaOS/blob/master/RedPandaOS/Program.cs]]
+
+```
+ProcessStartInfo startInfo = new ProcessStartInfo("nasm.exe", $"-fbin {inputFile}.tmp -o {outputFile} -f elf -F dwarf -g");
+```
+
+We use [[ElfSharp|https://github.com/konrad-kruczynski/elfsharp]] to read this elf file in and process the symbols, and then export that to a binary file that can be inserted into the file system somewhere.  Care is taken to ensure a symbol does not span across two 512 byte sectors for now.  Sectors are padded with 0xff.
+
+```
+    using (StreamWriter output = new StreamWriter("symbols.txt"))
+    using (BinaryWriter binary = new BinaryWriter(File.Open("symbols.bin", FileMode.Create)))
+    {
+        var elf = ELFSharp.ELF.ELFReader.Load(outputFile);
+        foreach (var header in elf.Sections)
+        {
+            if (header.Name.Contains("symtab"))
+            {
+                foreach (var symbol in (header as ELFSharp.ELF.Sections.ISymbolTable).Entries)
+                {
+                    if (string.IsNullOrEmpty(symbol.Name)) continue;
+                    if (symbol.Name.StartsWith("IL_") || symbol.Name.StartsWith("BLOB_")) continue;
+
+                    if (symbol is ELFSharp.ELF.Sections.SymbolEntry<uint> entry)
+                    {
+                        // make sure each symbol completely falls in a sector
+                        int length = 4 + entry.Name.Length + 1;
+                        int sectorPosition = filePos % 512;
+                        if (sectorPosition + length > 512)
+                        {
+                            byte[] fill = new byte[512 - sectorPosition];
+                            Array.Fill(fill, (byte)0xff);
+                            binary.Write(fill);
+                            filePos += fill.Length;
+                        }
+
+                        output.WriteLine($"{entry.Value.ToString("X")} {entry.Name}");
+                        binary.Write(entry.Value + 0xA000);
+                        for (int i = 0; i < entry.Name.Length; i++)
+                            binary.Write((byte)entry.Name[i]);
+                        binary.Write((byte)0);
+                        filePos += length;
+                    }
+                }
+            }
+        }
+    }
+}
+```
+
+The symbol file is currently added to the file system at a specific offset (0x17200 in this case).
+
+```
+stream.Write(File.ReadAllBytes("symbols.bin"));
+```
+
+Once a hard disk is available we can load the file into the `List` of available symbols in Exceptions.cs.  Here is an example of loading symbols from offset 0x17200 to 0x1A000 using the PATA driver.
+
+```
+uint symbolsOffset = 0x17200U;
+uint[] sector = new uint[128];
+
+while (symbolsOffset < 0x1A000)
+{
+    pataDevice.Access(0, 0, symbolsOffset / 512, 1, 0, sector);
+    if (sector[127] == 0) break;
+    Exceptions.AddSymbols(sector);
+    symbolsOffset += 512;
+}
+```
+
+Now that symbols have been loaded we can look at the addresses on the stack to see if any are good candidates for being associated with a symbol.
+
+```
+for (int i = 0; i < _symbols.Count - 1; i++)
+{
+    if (addr >= _symbols[i].Address && addr < _symbols[i + 1].Address)
+    {
+        var arrayPtr = Memory.Utilities.ObjectToPtr(_symbols[i].Name) + 8;
+        return Memory.Utilities.UnsafeCast<string>(arrayPtr);
+    }
+}
+```
+
+This is what [[Exceptions.cs|https://github.com/giawa/RedPandaOS/blob/master/RedPandaOS/Kernel/Exceptions.cs]] uses for looking up the stack trace after a Kernel panic.
+
+[[https://www.giawa.com/osdev/exception.png|Exception being thrown in RedPandaOS]]
