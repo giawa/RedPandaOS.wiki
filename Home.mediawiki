@@ -5,3 +5,4 @@ This wiki is a place to write down thoughts/documentation on parts of the OS tha
 * [[Symbol Lookup]]
 * [[Filesystem Creation]]
 * [[Bootloader]]
+* [[Initial Memory Map]]
