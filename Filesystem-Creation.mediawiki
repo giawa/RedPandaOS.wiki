@@ -1,4 +1,6 @@
 == Filesystem Creation ==
+''Note: This is how filesystem creation used to work, prior to adding support for FAT32.  This is currently in active development and will be updated when possible.  For now, the section below is only here for posterity and may not align with the code on github.''
+
 Currently the file system is built from a combination of flat binary files.  This work is done in [[Program.cs|https://github.com/giawa/RedPandaOS/blob/master/RedPandaOS/Program.cs]]
 
 The first step is to get binary versions of the first stage [[Bootloader]], the second stage [[Bootloader]], the first portion of the operating system, and then any additional files.  All 3 binary files are combined into a single file:
