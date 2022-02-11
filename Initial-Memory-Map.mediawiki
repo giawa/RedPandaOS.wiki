@@ -6,8 +6,8 @@ This is the memory map immediately after the second stage [[Bootloader]] transfe
 * 0x7C00-0x7DFF (initial entry point BIOS jumps to on x86 hardware) - Bootloader Stage 1 (512 bytes)
 * 0x7E00-0x8FFF - Initial Kernel Stack (4,608 bytes if stage 1 is kept, 5,120 bytes if stage 1 is clobbered)
 * 0x9000-0x9FFF - Bootloader Stage 2 (4kiB)
-* 0xA000-0x1FFFF - Red Panda OS (90,112 bytes)
-* 0x20000-0x7FFFF - Initial Kernel Heap (393,215 bytes)
+* 0xA000-0x5FFFF - Red Panda OS (352,255 bytes)
+* 0x60000-0x7FFFF - Initial Kernel Heap (131,071 bytes)
 * 0x80000-0xFFFFF - Memory mapped to video, BIOS, etc
 
-We only have a limited amount of memory to start with, which is why it's important to read in the memory from the BIOS, get everything we need setup as part of the initial OS load (90,112 bytes), and then start using that BIOS identified memory.
+We only have a limited amount of memory to start with, which is why it's important to read in the memory from the BIOS, get everything we need setup as part of the initial OS load (352,255 bytes), and then start using that BIOS identified memory.
