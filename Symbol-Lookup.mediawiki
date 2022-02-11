@@ -48,24 +48,27 @@ We use [[ElfSharp|https://github.com/konrad-kruczynski/elfsharp]] to read this e
 }
 ```
 
-The symbol file is currently added to the file system at a specific offset (0x17200 in this case).
+The symbol file is currently added to the file system at boot\symbols.bin
 
 ```
-stream.Write(File.ReadAllBytes("symbols.bin"));
+var symbolsBytes = File.ReadAllBytes("symbols.bin");
+FATFile symbolsFile = new FATFile("SYMBOLS.BIN", _handler, symbolsBytes);
+symbolsFile.DirEntry[0x0B] = 0x05;    // system and read only flags
+symbolsFile.DirEntry[0x0C] = 0x18;    // mark as lowercase
+symbolsFile.DirEntry.CopyTo(bootDirectoryFirstSector, 32);
 ```
 
-Once a hard disk is available we can load the file into the `List` of available symbols in Exceptions.cs.  Here is an example of loading symbols from offset 0x17200 to 0x1A000 using the PATA driver.
+Once a hard disk is available we can load the file into the `List` of available symbols in Exceptions.cs.  Here is an example of loading the file once it has been found on the FAT32 disk (`symbols` is a `Kernel.IO.File` in this example)
 
 ```
-uint symbolsOffset = 0x17200U;
-uint[] sector = new uint[128];
+symbols.OnOpen(symbols);
+var firstSector = symbols.FileSystem.GetFirstSector(symbols);
+Exceptions.AddSymbols(Memory.Utilities.UnsafeCast<uint[]>(firstSector));
 
-while (symbolsOffset < 0x1A000)
+for (uint i = 512; i < symbols.Size; i += 512)
 {
-    pataDevice.Access(0, 0, symbolsOffset / 512, 1, 0, sector);
-    if (sector[127] == 0) break;
-    Exceptions.AddSymbols(sector);
-    symbolsOffset += 512;
+    firstSector = symbols.FileSystem.OnReadSector(symbols);
+    Exceptions.AddSymbols(Memory.Utilities.UnsafeCast<uint[]>(firstSector));
 }
 ```
 
