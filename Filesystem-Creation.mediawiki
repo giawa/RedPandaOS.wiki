@@ -1,43 +1,10 @@
 == Filesystem Creation ==
-''Note: This is how filesystem creation used to work, prior to adding support for FAT32.  This is currently in active development and will be updated when possible.  For now, the section below is only here for posterity and may not align with the code on github.''
+RedPandaOS uses a raw disk image for booting in qemu.  The raw disk image consists of an MBR with a single FAT32 partition.
 
-Currently the file system is built from a combination of flat binary files.  This work is done in [[Program.cs|https://github.com/giawa/RedPandaOS/blob/master/RedPandaOS/Program.cs]]
+The first portion is the MBR, which stores the first stage [[Bootloader]] as well as partition information.  There is a single FAT32 partition, listed in the MBR partition table.  The FAT32 partition then contains the second stage [[Bootloader]] in the FAT reserved sectors.
 
-The first step is to get binary versions of the first stage [[Bootloader]], the second stage [[Bootloader]], the first portion of the operating system, and then any additional files.  All 3 binary files are combined into a single file:
+The FAT32 file system includes a boot/kernel.bin file, which is what stores the main code for the 32 bit kernel.  Typically there will also be a boot/symbols.bin file, which is generated at runtime by the RedPandaOS project.
 
-```
-File.Copy("stage1.bin", "boot.bin", true);
-using (var stream = new FileStream("boot.bin", FileMode.Append))
-{
-    stream.Write(File.ReadAllBytes("stage2.bin"));
-    stream.Write(File.ReadAllBytes("pm.bin"));
-```
-
-pm.bin is the protected mode portion of the operating system, and is where RedPandaOS really starts.  Once the binary files have been added we then fill the rest of the 'kernel space' with varying characters.  This helps identify when the OS is reading incorrect memory, and also helps to visualize sector alignment in a hex editor when viewing these files.
-
-```
-stream.Write(new byte[512 - (pmBytes.Length % 512)]);
-
-byte[] temp = new byte[512];
-while (stream.Length < 94720)
-{
-    for (int i = 0; i < 512; i++) temp[i] = (byte)(stream.Length / 512);
-    stream.Write(temp);
-}
-```
-
-After the kernel we currently place the [[Symbol Lookup|symbols]] (this will change once there is a file system).  Lastly, we pad to the full hard disk size (8MiB in this case).
-
-```
-stream.Write(File.ReadAllBytes("symbols.bin"));
-stream.Write(new byte[512 - (stream.Length % 512)]);
-
-// create a 8MiB hard disk for now
-while (stream.Length < 8 * 1024 * 1024)
-{
-    Array.Clear(temp, 0, temp.Length);
-    stream.Write(temp);
-}
-```
+Finally, any additional files or directories added to the project/disk directory will be added to the FAT32 file system.  This can include /etc, /home and other files.  See the function ExploreDirectory in [[FAT32Writer.cs|https://github.com/giawa/RedPandaOS/blob/master/BuildTools/FAT32Writer.cs]] for more information on how these additional files and directories are added.
 
 The resulting file is a bootable raw disk image for qemu, which can be booted using the <code>format=raw</code> option in qemu.
