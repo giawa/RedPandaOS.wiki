@@ -5,6 +5,6 @@ The first portion is the MBR, which stores the first stage [[Bootloader]] as wel
 
 The FAT32 file system includes a boot/kernel.bin file, which is what stores the main code for the 32 bit kernel.  Typically there will also be a boot/symbols.bin file, which is generated at runtime by the RedPandaOS project.
 
-Finally, any additional files or directories added to the project/disk directory will be added to the FAT32 file system.  This can include /etc, /home and other files.  See the function ExploreDirectory in [[FAT32Writer.cs|https://github.com/giawa/RedPandaOS/blob/master/BuildTools/FAT32Writer.cs]] for more information on how these additional files and directories are added.
+Finally, any additional files or directories added to the project/disk directory will be added to the FAT32 file system.  This can include /etc, /home and other files.  See the function <code>ExploreDirectory</code> in [[FAT32Writer.cs|https://github.com/giawa/RedPandaOS/blob/master/BuildTools/FAT32Writer.cs]] for more information on how these additional files and directories are added.
 
 The resulting file is a bootable raw disk image for qemu, which can be booted using the <code>format=raw</code> option in qemu.
